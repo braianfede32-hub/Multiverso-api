@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MULTIVERSO — Panel de Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black:   #080808;
+      --dark:    #0f0f0f;
+      --card:    #141414;
+      --border:  #1e1e1e;
+      --border2: #2a2a2a;
+      --text:    #e8e8e8;
+      --muted:   #555;
+      --accent:  #ff4d00;
+      --accent2: #ff7a38;
+      --green:   #00e676;
+      --blue:    #448aff;
+      --purple:  #9c6bff;
+      --yellow:  #ffd740;
+      --font:    'Syne', sans-serif;
+      --mono:    'DM Mono', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--black);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(8,8,8,.92);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 13px; font-weight: 700; letter-spacing: 4px;
+      text-transform: uppercase; color: var(--text);
+    }
+
+    .logo-mark {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      animation: spin 12s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status {
+      display: flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--muted);
+      transition: background .4s, box-shadow .4s;
+    }
+    .status-dot.on  { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .status-dot.off { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+    /* ── NAV TABS ── */
+    nav {
+      display: flex; gap: 2px;
+      padding: 0 32px;
+      background: var(--dark);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .tab {
+      padding: 14px 20px;
+      font-size: 11px; font-weight: 700; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--muted);
+      cursor: pointer; border: none; background: none;
+      border-bottom: 2px solid transparent;
+      transition: color .2s, border-color .2s;
+      white-space: nowrap;
+      font-family: var(--font);
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* ── MAIN ── */
+    main {
+      position: relative; z-index: 1;
+      max-width: 1100px; margin: 0 auto;
+      padding: 40px 32px 80px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn .3s ease; }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+    /* ── SECTION HEADER ── */
+    .section-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      margin-bottom: 32px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: clamp(28px, 5vw, 48px); font-weight: 800;
+      line-height: 1; letter-spacing: -1px;
+    }
+
+    .section-title span { color: var(--accent); }
+    .section-num { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+
+    /* ── GRID ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+    @media(max-width: 768px) {
+      .two-col, .three-col { grid-template-columns: 1fr; }
+      main { padding: 24px 16px 60px; }
+      nav { padding: 0 16px; }
+      header { padding: 0 16px; }
+    }
+
+    /* ── FORM CARD ── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      transition: border-color .2s;
+    }
+
+    .form-card:hover { border-color: var(--border2); }
+
+    .form-card h3 {
+      font-size: 11px; font-weight: 700; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .form-card h3::before {
+      content: '';
+      display: inline-block;
+      width: 20px; height: 2px;
+      background: var(--accent);
+    }
+
+    .field { margin-bottom: 14px; }
+
+    label {
+      display: block;
+      font-size: 10px; font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 6px;
+      font-family: var(--mono);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--dark);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      -webkit-appearance: none;
+    }
+
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,77,0,.12);
+    }
+
+    select { cursor: pointer; }
+    select option { background: var(--dark); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 22px;
+      border: none; border-radius: 8px;
+      font-family: var(--font); font-size: 12px; font-weight: 700;
+      letter-spacing: 2px; text-transform: uppercase;
+      cursor: pointer;
+      transition: transform .1s, box-shadow .2s, opacity .2s;
+    }
+
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(255,77,0,.3);
+    }
+    .btn-primary:hover { box-shadow: 0 6px 28px rgba(255,77,0,.5); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border2);
+    }
+    .btn-ghost:hover { border-color: var(--text); }
+
+    .btn-sm { padding: 7px 14px; font-size: 10px; }
+
+    /* ── CARDS LIST ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+      animation: slideUp .3s ease backwards;
+    }
+
+    .item-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+
+    .item-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+    }
+
+    .item-card .card-name {
+      font-size: 16px; font-weight: 700; margin-bottom: 6px;
+    }
+
+    .item-card .card-meta {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .item-card .card-desc {
+      font-size: 13px; color: #888; line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px;
+      background: rgba(255,77,0,.1);
+      border: 1px solid rgba(255,77,0,.2);
+      border-radius: 20px;
+      font-size: 10px; font-weight: 700; letter-spacing: 1px;
+      color: var(--accent2); text-transform: uppercase;
+      margin-right: 6px; margin-bottom: 4px;
+    }
+
+    .badge.blue { background: rgba(68,138,255,.1); border-color: rgba(68,138,255,.2); color: var(--blue); }
+    .badge.green { background: rgba(0,230,118,.1); border-color: rgba(0,230,118,.2); color: var(--green); }
+    .badge.purple { background: rgba(156,107,255,.1); border-color: rgba(156,107,255,.2); color: var(--purple); }
+    .badge.yellow { background: rgba(255,215,64,.1); border-color: rgba(255,215,64,.2); color: var(--yellow); }
+
+    @keyframes slideUp {
+      from { opacity:0; transform: translateY(16px); }
+      to { opacity:1; transform: none; }
+    }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      text-align: center; padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    .empty-icon { font-size: 48px; margin-bottom: 12px; opacity: .3; }
+    .empty p { font-family: var(--mono); font-size: 12px; letter-spacing: 2px; }
+
+    /* ── LOG ── */
+    .log-wrap {
+      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      width: 340px; max-height: 280px;
+      display: flex; flex-direction: column; gap: 6px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .log-entry {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-family: var(--mono); font-size: 11px;
+      line-height: 1.4;
+      border-left: 3px solid transparent;
+      backdrop-filter: blur(10px);
+      animation: logIn .25s ease, logOut .3s ease 3.7s forwards;
+      pointer-events: auto;
+    }
+
+    .log-entry.ok  {
+      background: rgba(0,230,118,.08);
+      border-color: var(--green); color: #86efac;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    }
+    .log-entry.err {
+      background: rgba(255,77,0,.08);
+      border-color: var(--accent); color: #fca5a5;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    }
+
+    @keyframes logIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:none; } }
+    @keyframes logOut { to { opacity:0; transform:translateX(20px); height:0; padding:0; margin:0; } }
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px; background: var(--border);
+      margin: 32px 0;
+    }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      display: flex; gap: 1px;
+      background: var(--border);
+      border-radius: 10px; overflow: hidden;
+      margin-bottom: 32px;
+    }
+
+    .stat {
+      flex: 1; background: var(--card);
+      padding: 18px 20px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 28px; font-weight: 800;
+      color: var(--accent); line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--muted); letter-spacing: 2px; text-transform: uppercase;
+    }
+
+    /* ── PERSONAJE CARD ESPECIAL ── */
+    .char-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+      animation: slideUp .3s ease backwards;
+    }
+
+    .char-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+
+    .char-img {
+      width: 100%; height: 180px;
+      object-fit: cover; display: block;
+      background: linear-gradient(135deg, #1a1a1a, #0f0f0f);
+    }
+
+    .char-img-placeholder {
+      width: 100%; height: 180px;
+      background: linear-gradient(135deg, #1a1a1a, #0f0f0f);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 48px; opacity: .2;
+    }
+
+    .char-body { padding: 18px; }
+
+    .char-name { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+
+    .char-sub {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .char-stats {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .char-stat {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--text); background: var(--dark);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 10px;
+    }
+
+    .char-stat span { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark"></div>
+    MULTIVERSO
+  </div>
+  <div class="status">
+    <div class="status-dot" id="dot"></div>
+    <span id="status-txt">conectando...</span>
+  </div>
+</header>
+
+<nav>
+  <button class="tab active" onclick="switchTab('universos')">Universos</button>
+  <button class="tab" onclick="switchTab('tipos')">Tipos</button>
+  <button class="tab" onclick="switchTab('estados')">Estados</button>
+  <button class="tab" onclick="switchTab('personajes')">Personajes</button>
+  <button class="tab" onclick="switchTab('habilidades')">Habilidades</button>
+  <button class="tab" onclick="switchTab('objetos')">Objetos</button>
+  <button class="tab" onclick="switchTab('grupos')">Grupos</button>
+  <button class="tab" onclick="switchTab('dimensiones')">Dimensiones</button>
+</nav>
+
+<main>
+
+  <!-- ══ UNIVERSOS ══════════════════════════════════════ -->
+  <div class="panel active" id="panel-universos">
+    <div class="section-head">
+      <div>
+        <div class="section-num">01 / ENTIDAD BASE</div>
+        <h2 class="section-title">Uni<span>versos</span></h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadUniversos()">↻ Actualizar</button>
+    </div>
+
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nuevo universo</h3>
+        <div class="field"><label>Nombre *</label><input id="u_nombre" placeholder="Ej: Marvel"></div>
+        <div class="field-row">
+          <div class="field"><label>Género</label><input id="u_genero" placeholder="Ej: Superhéroes"></div>
+          <div class="field"><label>Imagen URL</label><input id="u_imagen" placeholder="https://..."></div>
+        </div>
+        <div class="field"><label>Descripción</label><textarea id="u_desc" placeholder="Descripción del universo..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearUniverso()">Crear universo</button>
+      </div>
+      <div>
+        <div class="stats-bar" id="uni-stats">
+          <div class="stat"><div class="stat-num" id="cnt-universos">—</div><div class="stat-label">Universos</div></div>
+          <div class="stat"><div class="stat-num" id="cnt-personajes">—</div><div class="stat-label">Personajes</div></div>
+          <div class="stat"><div class="stat-num" id="cnt-grupos">—</div><div class="stat-label">Grupos</div></div>
+        </div>
+        <div id="list-universos"><div class="empty"><div class="empty-icon">🌌</div><p>Cargando universos...</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TIPOS ══════════════════════════════════════════ -->
+  <div class="panel" id="panel-tipos">
+    <div class="section-head">
+      <div>
+        <div class="section-num">02 / CLASIFICACIÓN</div>
+        <h2 class="section-title">Ti<span>pos</span></h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadTiposPanel()">↻ Actualizar</button>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nuevo tipo de personaje</h3>
+        <div class="field"><label>Universo *</label><select id="t_universo"><option value="">— Seleccionar universo —</option></select></div>
+        <div class="field"><label>Nombre *</label><input id="t_nombre" placeholder="Ej: Héroe, Villano, Antihéroe"></div>
+        <div class="field"><label>Descripción</label><textarea id="t_desc" placeholder="Descripción del tipo..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearTipo()">Crear tipo</button>
+      </div>
+      <div id="list-tipos"><div class="empty"><div class="empty-icon">🏷️</div><p>Cargando tipos...</p></div></div>
+    </div>
+  </div>
+
+  <!-- ══ ESTADOS ════════════════════════════════════════ -->
+  <div class="panel" id="panel-estados">
+    <div class="section-head">
+      <div>
+        <div class="section-num">03 / CONDICIÓN</div>
+        <h2 class="section-title">Es<span>tados</span></h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadEstadosPanel()">↻ Actualizar</button>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nuevo estado</h3>
+        <div class="field"><label>Nombre *</label><input id="e_nombre" placeholder="Ej: Activo, Eliminado, Evolucionado"></div>
+        <button class="btn btn-primary" onclick="crearEstado()">Crear estado</button>
+      </div>
+      <div id="list-estados"><div class="empty"><div class="empty-icon">⚡</div><p>Cargando estados...</p></div></div>
+    </div>
+  </div>
+
+  <!-- ══ PERSONAJES ══════════════════════════════════════ -->
+  <div class="panel" id="panel-personajes">
+    <div class="section-head">
+      <div>
+        <div class="section-num">04 / ENTIDAD PRINCIPAL</div>
+        <h2 class="section-title">Perso<span>najes</span></h2>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <select id="filtro-universo" style="width:180px;" onchange="filtrarPersonajes()">
+          <option value="">Todos los universos</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="loadPersonajesPanel()">↻ Actualizar</button>
+      </div>
+    </div>
+    <div class="form-card" style="margin-bottom:24px;">
+      <h3>Nuevo personaje</h3>
+      <div class="three-col">
+        <div class="field"><label>Universo *</label><select id="p_universo" onchange="cargarTiposPorUniverso()"><option value="">— Universo —</option></select></div>
+        <div class="field"><label>Tipo *</label><select id="p_tipo"><option value="">— Tipo —</option></select></div>
+        <div class="field"><label>Estado *</label><select id="p_estado"><option value="">— Estado —</option></select></div>
+      </div>
+      <div class="three-col">
+        <div class="field"><label>Nombre *</label><input id="p_nombre" placeholder="Ej: Spider-Man"></div>
+        <div class="field"><label>Nivel</label><input id="p_nivel" type="number" placeholder="0-100"></div>
+        <div class="field"><label>Edad</label><input id="p_edad" type="number" placeholder="Años"></div>
+      </div>
+      <div class="three-col">
+        <div class="field"><label>Poder</label><input id="p_poder" type="number" placeholder="0-100"></div>
+        <div class="field" style="grid-column:span 2"><label>Imagen URL</label><input id="p_imagen" placeholder="https://..."></div>
+      </div>
+      <div class="field"><label>Descripción</label><textarea id="p_desc" placeholder="Historia y características del personaje..."></textarea></div>
+      <button class="btn btn-primary" onclick="crearPersonaje()">Crear personaje</button>
+    </div>
+    <div id="list-personajes" class="cards-grid"></div>
+  </div>
+
+  <!-- ══ HABILIDADES ═════════════════════════════════════ -->
+  <div class="panel" id="panel-habilidades">
+    <div class="section-head">
+      <div>
+        <div class="section-num">05 / PODERES</div>
+        <h2 class="section-title">Habili<span>dades</span></h2>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nueva habilidad</h3>
+        <div class="field"><label>Personaje *</label><select id="h_personaje"><option value="">— Seleccionar personaje —</option></select></div>
+        <div class="field"><label>Nombre *</label><input id="h_nombre" placeholder="Ej: Lanzarredes, Kamehameha"></div>
+        <div class="field-row">
+          <div class="field"><label>Tipo</label><input id="h_tipo" placeholder="Ej: físico, ki"></div>
+          <div class="field"><label>Poder</label><input id="h_poder" type="number" placeholder="0-100"></div>
+        </div>
+        <div class="field"><label>Descripción</label><textarea id="h_desc" placeholder="Describe la habilidad..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearHabilidad()">Agregar habilidad</button>
+      </div>
+      <div>
+        <div class="form-card" style="margin-bottom:16px;">
+          <h3>Consultar habilidades</h3>
+          <div class="field"><label>Personaje</label><select id="h_ver_personaje" onchange="verHabilidades()"><option value="">— Seleccionar personaje —</option></select></div>
+        </div>
+        <div id="list-habilidades"><div class="empty"><div class="empty-icon">⚔️</div><p>Seleccioná un personaje</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OBJETOS ═════════════════════════════════════════ -->
+  <div class="panel" id="panel-objetos">
+    <div class="section-head">
+      <div>
+        <div class="section-num">06 / INVENTARIO</div>
+        <h2 class="section-title">Ob<span>jetos</span></h2>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nuevo objeto</h3>
+        <div class="field"><label>Personaje *</label><select id="o_personaje"><option value="">— Seleccionar personaje —</option></select></div>
+        <div class="field"><label>Nombre *</label><input id="o_nombre" placeholder="Ej: Mjolnir, Sharingan"></div>
+        <div class="field-row">
+          <div class="field"><label>Categoría</label><input id="o_categoria" placeholder="Ej: arma, artefacto"></div>
+          <div class="field"><label>Rareza</label><input id="o_rareza" placeholder="Ej: legendario, raro"></div>
+        </div>
+        <div class="field"><label>Imagen URL</label><input id="o_imagen" placeholder="https://..."></div>
+        <div class="field"><label>Descripción</label><textarea id="o_desc" placeholder="Describe el objeto..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearObjeto()">Agregar objeto</button>
+      </div>
+      <div>
+        <div class="form-card" style="margin-bottom:16px;">
+          <h3>Consultar objetos</h3>
+          <div class="field"><label>Personaje</label><select id="o_ver_personaje" onchange="verObjetos()"><option value="">— Seleccionar personaje —</option></select></div>
+        </div>
+        <div id="list-objetos"><div class="empty"><div class="empty-icon">🗡️</div><p>Seleccioná un personaje</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ GRUPOS ══════════════════════════════════════════ -->
+  <div class="panel" id="panel-grupos">
+    <div class="section-head">
+      <div>
+        <div class="section-num">07 / FACCIONES</div>
+        <h2 class="section-title">Gru<span>pos</span></h2>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nuevo grupo / facción</h3>
+        <div class="field"><label>Personaje *</label><select id="g_personaje"><option value="">— Seleccionar personaje —</option></select></div>
+        <div class="field"><label>Nombre del grupo *</label><input id="g_nombre" placeholder="Ej: Vengadores, X-Men"></div>
+        <div class="field"><label>Objetivo</label><input id="g_objetivo" placeholder="Ej: Proteger la Tierra"></div>
+        <div class="field"><label>Imagen URL</label><input id="g_imagen" placeholder="https://..."></div>
+        <div class="field"><label>Descripción</label><textarea id="g_desc" placeholder="Describe el grupo..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearGrupo()">Crear grupo</button>
+      </div>
+      <div>
+        <div class="form-card" style="margin-bottom:16px;">
+          <h3>Consultar grupos</h3>
+          <div class="field"><label>Personaje</label><select id="g_ver_personaje" onchange="verGrupos()"><option value="">— Seleccionar personaje —</option></select></div>
+        </div>
+        <div id="list-grupos"><div class="empty"><div class="empty-icon">🛡️</div><p>Seleccioná un personaje</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DIMENSIONES ═════════════════════════════════════ -->
+  <div class="panel" id="panel-dimensiones">
+    <div class="section-head">
+      <div>
+        <div class="section-num">08 / ENTIDAD ESPECÍFICA</div>
+        <h2 class="section-title">Dimen<span>siones</span></h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadDimensiones()">↻ Actualizar</button>
+    </div>
+    <div class="two-col">
+      <div class="form-card">
+        <h3>Nueva dimensión</h3>
+        <div class="field"><label>Universo *</label><select id="d_universo"><option value="">— Seleccionar universo —</option></select></div>
+        <div class="field"><label>Nombre *</label><input id="d_nombre" placeholder="Ej: Dimensión 616, Tierra-65"></div>
+        <div class="field"><label>Descripción</label><textarea id="d_desc" placeholder="Describe esta dimensión..."></textarea></div>
+        <button class="btn btn-primary" onclick="crearDimension()">Crear dimensión</button>
+      </div>
+      <div id="list-dimensiones"><div class="empty"><div class="empty-icon">🌀</div><p>Cargando dimensiones...</p></div></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- LOG -->
+<div class="log-wrap" id="log-wrap"></div>
+
+<script>
+const API = '/api';
+let _personajes = [];
+let _universos  = [];
+
+// ── Utilidades ─────────────────────────────────────────
+
+function log(msg, ok = true) {
+  const wrap = document.getElementById('log-wrap');
+  const el = document.createElement('div');
+  el.className = `log-entry ${ok ? 'ok' : 'err'}`;
+  el.innerHTML = msg;
+  wrap.prepend(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + path, opts);
+  return r.json();
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+  const loaders = { universos: loadUniversos, tipos: loadTiposPanel, estados: loadEstadosPanel, personajes: loadPersonajesPanel, habilidades: loadPersonajesEnSelects, objetos: loadPersonajesEnSelects, grupos: loadPersonajesEnSelects, dimensiones: loadDimensiones };
+  if (loaders[name]) loaders[name]();
+}
+
+function setSelect(id, items, valKey, labelFn, placeholder) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${placeholder}</option>`;
+  items.forEach(i => { sel.innerHTML += `<option value="${i[valKey]}">${labelFn(i)}</option>`; });
+  if (cur) sel.value = cur;
+}
+
+function renderCards(containerId, items, renderFn) {
+  const el = document.getElementById(containerId);
+  if (!items || items.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">—</div><p>Sin registros aún</p></div>';
+    return;
+  }
+  el.innerHTML = '<div class="cards-grid">' + items.map((item, i) => renderFn(item, i)).join('') + '</div>';
+}
+
+// ── Health ──────────────────────────────────────────────
+
+async function checkHealth() {
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('status-txt');
+  try {
+    const d = await api('GET', '/health');
+    if (d.success) {
+      dot.className = 'status-dot on';
+      txt.textContent = 'api conectada';
+    } else { dot.className = 'status-dot off'; txt.textContent = 'sin respuesta'; }
+  } catch {
+    dot.className = 'status-dot off';
+    txt.textContent = 'sin conexión';
+  }
+}
+
+// ── UNIVERSOS ───────────────────────────────────────────
+
+async function loadUniversos() {
+  const d = await api('GET', '/universos');
+  if (!d.success) return;
+  _universos = d.data;
+
+  document.getElementById('cnt-universos').textContent = d.count;
+
+  // Actualizar todos los selects de universo
+  ['t_universo','d_universo','p_universo','filtro-universo'].forEach(id => {
+    setSelect(id, d.data, 'id_universo', u => u.nombre, '— Universo —');
+  });
+
+  renderCards('list-universos', d.data, (u, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      <div class="card-name">${u.nombre}</div>
+      <div class="card-meta">#${u.id_universo} · ${u.genero || 'Sin género'}</div>
+      ${u.descripcion ? `<div class="card-desc">${u.descripcion}</div>` : ''}
+      <span class="badge">${u.genero || 'Universo'}</span>
+    </div>
+  `);
+}
+
+async function crearUniverso() {
+  const nombre = document.getElementById('u_nombre').value.trim();
+  if (!nombre) { log('❌ El nombre es requerido', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', '/universos', {
+    nombre,
+    genero:      document.getElementById('u_genero').value.trim() || undefined,
+    imagen:      document.getElementById('u_imagen').value.trim() || undefined,
+    descripcion: document.getElementById('u_desc').value.trim() || undefined,
+  });
+  log(d.success ? `✓ Universo <strong>${d.data.nombre}</strong> creado` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    document.getElementById('u_nombre').value = '';
+    document.getElementById('u_genero').value = '';
+    document.getElementById('u_imagen').value = '';
+    document.getElementById('u_desc').value = '';
+    loadUniversos();
+  }
+  btn.disabled = false;
+}
+
+// ── TIPOS ───────────────────────────────────────────────
+
+async function loadTiposPanel() {
+  await loadUniversos();
+  const d = await api('GET', '/tipos');
+  if (!d.success) return;
+  renderCards('list-tipos', d.data, (t, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      <div class="card-name">${t.nombre}</div>
+      <div class="card-meta">#${t.id_tipo} · ${t.nombre_universo || ''}</div>
+      ${t.descripcion ? `<div class="card-desc">${t.descripcion}</div>` : ''}
+      <span class="badge blue">${t.nombre_universo || 'Universo'}</span>
+    </div>
+  `);
+}
+
+async function crearTipo() {
+  const id_universo = document.getElementById('t_universo').value;
+  const nombre = document.getElementById('t_nombre').value.trim();
+  if (!id_universo || !nombre) { log('❌ Universo y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', '/tipos', { id_universo: parseInt(id_universo), nombre, descripcion: document.getElementById('t_desc').value.trim() || undefined });
+  log(d.success ? `✓ Tipo <strong>${d.data.nombre}</strong> creado` : `✗ ${d.error}`, d.success);
+  if (d.success) { document.getElementById('t_nombre').value = ''; document.getElementById('t_desc').value = ''; loadTiposPanel(); }
+  btn.disabled = false;
+}
+
+// ── ESTADOS ─────────────────────────────────────────────
+
+async function loadEstadosPanel() {
+  const d = await api('GET', '/estados');
+  if (!d.success) return;
+  setSelect('p_estado', d.data, 'id_estado', e => e.nombre, '— Estado —');
+  renderCards('list-estados', d.data, (e, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      <div class="card-name">${e.nombre}</div>
+      <div class="card-meta">#${e.id_estado}</div>
+      <span class="badge green">${e.nombre}</span>
+    </div>
+  `);
+}
+
+async function crearEstado() {
+  const nombre = document.getElementById('e_nombre').value.trim();
+  if (!nombre) { log('❌ El nombre es requerido', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', '/estados', { nombre });
+  log(d.success ? `✓ Estado <strong>${d.data.nombre}</strong> creado` : `✗ ${d.error}`, d.success);
+  if (d.success) { document.getElementById('e_nombre').value = ''; loadEstadosPanel(); }
+  btn.disabled = false;
+}
+
+// ── PERSONAJES ──────────────────────────────────────────
+
+async function loadPersonajesPanel() {
+  await loadUniversos();
+  const d = await api('GET', '/estados');
+  if (d.success) setSelect('p_estado', d.data, 'id_estado', e => e.nombre, '— Estado —');
+  const pd = await api('GET', '/personajes');
+  if (!pd.success) return;
+  _personajes = pd.data;
+  document.getElementById('cnt-personajes').textContent = pd.count;
+  renderPersonajes(pd.data);
+}
+
+async function cargarTiposPorUniverso() {
+  const id = document.getElementById('p_universo').value;
+  if (!id) { setSelect('p_tipo', [], 'id_tipo', t => t.nombre, '— Tipo —'); return; }
+  const d = await api('GET', `/tipos/universo/${id}`);
+  if (d.success) setSelect('p_tipo', d.data, 'id_tipo', t => t.nombre, '— Tipo —');
+}
+
+function renderPersonajes(lista) {
+  const cont = document.getElementById('list-personajes');
+  if (!lista || lista.length === 0) {
+    cont.innerHTML = '<div class="empty"><div class="empty-icon">🦸</div><p>Sin personajes aún</p></div>';
+    return;
+  }
+  cont.innerHTML = lista.map((p, i) => `
+    <div class="char-card" style="animation-delay:${i*40}ms">
+      ${p.imagen
+        ? `<img class="char-img" src="${p.imagen}" onerror="this.style.display='none'" alt="${p.nombre}">`
+        : `<div class="char-img-placeholder">🦸</div>`}
+      <div class="char-body">
+        <div class="char-name">${p.nombre}</div>
+        <div class="char-sub">${p.nombre_universo || ''} · ${p.nombre_tipo || ''}</div>
+        <div class="char-stats">
+          ${p.nivel  !== null && p.nivel  !== undefined ? `<div class="char-stat">Niv <span>${p.nivel}</span></div>` : ''}
+          ${p.edad   !== null && p.edad   !== undefined ? `<div class="char-stat">Edad <span>${p.edad}</span></div>` : ''}
+          ${p.poder  !== null && p.poder  !== undefined ? `<div class="char-stat">Poder <span>${p.poder}</span></div>` : ''}
+        </div>
+        ${p.descripcion ? `<div class="card-desc">${p.descripcion.substring(0,100)}${p.descripcion.length>100?'...':''}</div>` : ''}
+        <span class="badge ${p.nombre_estado === 'Activo' ? 'green' : p.nombre_estado === 'Eliminado' ? '' : 'yellow'}">${p.nombre_estado || 'Sin estado'}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function filtrarPersonajes() {
+  const id = document.getElementById('filtro-universo').value;
+  if (!id) { renderPersonajes(_personajes); return; }
+  const d = await api('GET', `/personajes/universo/${id}`);
+  if (d.success) renderPersonajes(d.data);
+}
+
+async function crearPersonaje() {
+  const id_universo = document.getElementById('p_universo').value;
+  const id_tipo     = document.getElementById('p_tipo').value;
+  const id_estado   = document.getElementById('p_estado').value;
+  const nombre      = document.getElementById('p_nombre').value.trim();
+  if (!id_universo || !id_tipo || !id_estado || !nombre) { log('❌ Universo, tipo, estado y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', '/personajes', {
+    id_universo: parseInt(id_universo), id_tipo: parseInt(id_tipo), id_estado: parseInt(id_estado),
+    nombre,
+    imagen:      document.getElementById('p_imagen').value.trim() || undefined,
+    descripcion: document.getElementById('p_desc').value.trim() || undefined,
+    nivel:       parseInt(document.getElementById('p_nivel').value) || undefined,
+    edad:        parseInt(document.getElementById('p_edad').value) || undefined,
+    poder:       parseInt(document.getElementById('p_poder').value) || undefined,
+  });
+  log(d.success ? `✓ Personaje <strong>${d.data.nombre}</strong> creado` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    ['p_nombre','p_imagen','p_desc','p_nivel','p_edad','p_poder'].forEach(id => document.getElementById(id).value = '');
+    loadPersonajesPanel();
+  }
+  btn.disabled = false;
+}
+
+// ── SELECTS DE PERSONAJES ───────────────────────────────
+
+async function loadPersonajesEnSelects() {
+  const d = await api('GET', '/personajes');
+  if (!d.success) return;
+  _personajes = d.data;
+  ['h_personaje','h_ver_personaje','o_personaje','o_ver_personaje','g_personaje','g_ver_personaje'].forEach(id => {
+    setSelect(id, d.data, 'id_personaje', p => `${p.nombre} (${p.nombre_universo || '?'})`, '— Personaje —');
+  });
+}
+
+// ── HABILIDADES ─────────────────────────────────────────
+
+async function verHabilidades() {
+  const id = document.getElementById('h_ver_personaje').value;
+  if (!id) { document.getElementById('list-habilidades').innerHTML = '<div class="empty"><div class="empty-icon">⚔️</div><p>Seleccioná un personaje</p></div>'; return; }
+  const d = await api('GET', `/personajes/${id}/habilidades`);
+  if (!d.success) return;
+  renderCards('list-habilidades', d.data, (h, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      <div class="card-name">${h.nombre}</div>
+      <div class="card-meta">${h.tipo || 'Sin tipo'} · Poder: ${h.poder ?? '—'}</div>
+      ${h.descripcion ? `<div class="card-desc">${h.descripcion}</div>` : ''}
+      <span class="badge purple">${h.tipo || 'Habilidad'}</span>
+    </div>
+  `);
+}
+
+async function crearHabilidad() {
+  const id = document.getElementById('h_personaje').value;
+  const nombre = document.getElementById('h_nombre').value.trim();
+  if (!id || !nombre) { log('❌ Personaje y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', `/personajes/${id}/habilidades`, {
+    nombre,
+    tipo:        document.getElementById('h_tipo').value.trim() || undefined,
+    poder:       parseInt(document.getElementById('h_poder').value) || undefined,
+    descripcion: document.getElementById('h_desc').value.trim() || undefined,
+  });
+  log(d.success ? `✓ Habilidad <strong>${d.data.nombre}</strong> agregada` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    ['h_nombre','h_tipo','h_poder','h_desc'].forEach(id => document.getElementById(id).value = '');
+    verHabilidades();
+  }
+  btn.disabled = false;
+}
+
+// ── OBJETOS ─────────────────────────────────────────────
+
+async function verObjetos() {
+  const id = document.getElementById('o_ver_personaje').value;
+  if (!id) { document.getElementById('list-objetos').innerHTML = '<div class="empty"><div class="empty-icon">🗡️</div><p>Seleccioná un personaje</p></div>'; return; }
+  const d = await api('GET', `/personajes/${id}/objetos`);
+  if (!d.success) return;
+  renderCards('list-objetos', d.data, (o, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      ${o.imagen ? `<img src="${o.imagen}" style="width:100%;height:120px;object-fit:cover;border-radius:6px;margin-bottom:10px;" onerror="this.style.display='none'">` : ''}
+      <div class="card-name">${o.nombre}</div>
+      <div class="card-meta">${o.categoria || 'Sin categoría'} · ${o.rareza || 'Sin rareza'}</div>
+      ${o.descripcion ? `<div class="card-desc">${o.descripcion}</div>` : ''}
+      <span class="badge yellow">${o.rareza || 'Objeto'}</span>
+    </div>
+  `);
+}
+
+async function crearObjeto() {
+  const id = document.getElementById('o_personaje').value;
+  const nombre = document.getElementById('o_nombre').value.trim();
+  if (!id || !nombre) { log('❌ Personaje y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', `/personajes/${id}/objetos`, {
+    nombre,
+    imagen:      document.getElementById('o_imagen').value.trim() || undefined,
+    categoria:   document.getElementById('o_categoria').value.trim() || undefined,
+    rareza:      document.getElementById('o_rareza').value.trim() || undefined,
+    descripcion: document.getElementById('o_desc').value.trim() || undefined,
+  });
+  log(d.success ? `✓ Objeto <strong>${d.data.nombre}</strong> agregado` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    ['o_nombre','o_imagen','o_categoria','o_rareza','o_desc'].forEach(id => document.getElementById(id).value = '');
+    verObjetos();
+  }
+  btn.disabled = false;
+}
+
+// ── GRUPOS ──────────────────────────────────────────────
+
+async function verGrupos() {
+  const id = document.getElementById('g_ver_personaje').value;
+  if (!id) { document.getElementById('list-grupos').innerHTML = '<div class="empty"><div class="empty-icon">🛡️</div><p>Seleccioná un personaje</p></div>'; return; }
+  const d = await api('GET', `/personajes/${id}/grupos`);
+  if (!d.success) return;
+  renderCards('list-grupos', d.data, (g, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      ${g.imagen ? `<img src="${g.imagen}" style="width:100%;height:120px;object-fit:cover;border-radius:6px;margin-bottom:10px;" onerror="this.style.display='none'">` : ''}
+      <div class="card-name">${g.nombre}</div>
+      <div class="card-meta">#${g.id_grupo}</div>
+      ${g.objetivo ? `<div class="card-meta" style="color:#888">${g.objetivo}</div>` : ''}
+      ${g.descripcion ? `<div class="card-desc">${g.descripcion}</div>` : ''}
+      <span class="badge blue">Facción</span>
+    </div>
+  `);
+}
+
+async function crearGrupo() {
+  const id = document.getElementById('g_personaje').value;
+  const nombre = document.getElementById('g_nombre').value.trim();
+  if (!id || !nombre) { log('❌ Personaje y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', `/personajes/${id}/grupos`, {
+    nombre,
+    imagen:      document.getElementById('g_imagen').value.trim() || undefined,
+    objetivo:    document.getElementById('g_objetivo').value.trim() || undefined,
+    descripcion: document.getElementById('g_desc').value.trim() || undefined,
+  });
+  log(d.success ? `✓ Grupo <strong>${d.data.nombre}</strong> creado` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    ['g_nombre','g_imagen','g_objetivo','g_desc'].forEach(id => document.getElementById(id).value = '');
+    verGrupos();
+  }
+  btn.disabled = false;
+}
+
+// ── DIMENSIONES ─────────────────────────────────────────
+
+async function loadDimensiones() {
+  await loadUniversos();
+  // Cargar todas las dimensiones via universos
+  const unis = await api('GET', '/universos');
+  if (!unis.success || !unis.data.length) return;
+
+  let allDims = [];
+  for (const u of unis.data) {
+    const d = await api('GET', `/universos/${u.id_universo}/dimensiones`);
+    if (d.success) allDims = allDims.concat(d.data.map(dim => ({...dim, nombre_universo: u.nombre})));
+  }
+
+  renderCards('list-dimensiones', allDims, (d, i) => `
+    <div class="item-card" style="animation-delay:${i*50}ms">
+      <div class="card-name">${d.nombre}</div>
+      <div class="card-meta">#${d.id_dimension} · ${d.nombre_universo}</div>
+      ${d.descripcion ? `<div class="card-desc">${d.descripcion}</div>` : ''}
+      <span class="badge">${d.nombre_universo}</span>
+    </div>
+  `);
+}
+
+async function crearDimension() {
+  const id = document.getElementById('d_universo').value;
+  const nombre = document.getElementById('d_nombre').value.trim();
+  if (!id || !nombre) { log('❌ Universo y nombre son requeridos', false); return; }
+  const btn = event.currentTarget; btn.disabled = true;
+  const d = await api('POST', `/universos/${id}/dimensiones`, {
+    nombre,
+    descripcion: document.getElementById('d_desc').value.trim() || undefined,
+  });
+  log(d.success ? `✓ Dimensión <strong>${d.data.nombre}</strong> creada` : `✗ ${d.error}`, d.success);
+  if (d.success) {
+    ['d_nombre','d_desc'].forEach(id => document.getElementById(id).value = '');
+    loadDimensiones();
+  }
+  btn.disabled = false;
+}
+
+// ── STATS ───────────────────────────────────────────────
+
+async function loadStats() {
+  const [pd, gd] = await Promise.all([api('GET','/personajes'), api('GET','/universos')]);
+  if (pd.success) document.getElementById('cnt-personajes').textContent = pd.count;
+
+  // contar grupos totales
+  let totalGrupos = 0;
+  if (gd.success) {
+    for (const u of gd.data) {
+      // approximate: no endpoint /grupos global, skip
+    }
+  }
+}
+
+// ── INIT ────────────────────────────────────────────────
+
+checkHealth();
+loadUniversos();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
